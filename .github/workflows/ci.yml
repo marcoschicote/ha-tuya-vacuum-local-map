@@ -13,10 +13,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # the privacy check reads every commit
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - run: pip install -e ".[test]"
@@ -34,7 +34,7 @@ jobs:
   hassfest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: home-assistant/actions/hassfest@master
 
   hacs:
@@ -47,3 +47,42 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+
+  # Merge Dependabot PRs once test, hassfest and hacs pass. Never merges a
+  # tinytuya update (it talks to the vacuum, and manifest.json needs the same
+  # change) or a major version. Doesn't check out or run the PR's code.
+  automerge:
+    needs: [test, hassfest, hacs]
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge unless it updates tinytuya or a major version
+        run: |
+          # Dependabot lists each dependency's name and update type in its commit
+          # messages. Fetched first so an API error fails the job instead of
+          # passing the checks.
+          messages=$(gh api "repos/$REPO/pulls/$PR_NUMBER/commits" --jq '.[].commit.message')
+          if ! grep -q 'dependency-name:' <<<"$messages"; then
+            echo "No Dependabot metadata found; leaving it for review."
+            exit 0
+          fi
+          if grep -qi 'dependency-name: tinytuya$' <<<"$messages"; then
+            echo "Updates tinytuya; update manifest.json too and check on a real vacuum."
+            exit 0
+          fi
+          if grep -q 'update-type: version-update:semver-major' <<<"$messages"; then
+            echo "Includes a major version update; leaving it for review."
+            exit 0
+          fi
+          # --match-head-commit: don't merge if Dependabot pushed a newer commit
+          # that these checks didn't run on.
+          gh pr merge --merge --match-head-commit "$HEAD_SHA" "$PR_URL"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}

@@ -1,0 +1,19 @@
+version: 2
+updates:
+  # pyproject.toml only. The tinytuya range is also in manifest.json, which
+  # Dependabot doesn't read: update both, and check on a real vacuum.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
