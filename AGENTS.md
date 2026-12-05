@@ -26,6 +26,8 @@ uv venv && uv pip install -e ".[test]"
 
 `check_private.py` scans tracked and staged files, commit messages and git emails for things that look like private data. A fresh clone needs `git config user.email` set to a GitHub noreply address first, since a machine's default email can reveal its hostname. CI runs it too, but by then it's already public, so run it first. For the owner's own values, it also reads `.private-terms`, a git-ignored file with one term per line. Never commit that file, and never copy its contents anywhere.
 
+Dependabot (`.github/dependabot.yml`) opens monthly PRs for GitHub Actions and `pyproject.toml`. The `automerge` job in `.github/workflows/ci.yml` merges them once `test`, `hassfest` and `hacs` pass, except a tinytuya update (its range is also in `manifest.json`, which Dependabot doesn't read, and it needs a check on a real vacuum) or a major version. Pin GitHub Actions to a full commit SHA with the version in a comment; hassfest and the HACS action track a branch, as their docs recommend.
+
 ## Lessons from setting this up
 
 Things that nearly went wrong, kept here because they will again. None of them involve real values, and none should.
