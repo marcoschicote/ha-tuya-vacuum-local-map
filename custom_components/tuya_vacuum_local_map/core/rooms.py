@@ -6,8 +6,8 @@ cells get a vote for room 7. A run for several rooms only tells us the union, so
 counts only when all but one of those rooms are already known, and then only the
 cells nobody else owns go to the remaining one. A cell belongs to the room with the
 most votes (ties go to the lower ID). Rooms the vacuum never cleaned alone stay
-unknown. This is a heuristic, not seen on a real vacuum yet: the vacuum also drives
-through other rooms on its way, which is what the votes are there to outweigh.
+unknown. This is a heuristic: the vacuum also drives through other rooms on its way,
+which is what the votes are there to outweigh.
 """
 
 from __future__ import annotations
