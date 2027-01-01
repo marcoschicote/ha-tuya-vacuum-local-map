@@ -1,5 +1,7 @@
 # Implementation plan
 
+> **Historical.** This is the plan the integration was built from, finished with `0.1.0` in November 2026. It is kept as a record and no longer updated, so parts of it are out of date. For the message formats see [PROTOCOL.md](PROTOCOL.md), for open work the [issues](https://github.com/marcoschicote/ha-tuya-vacuum-local-map/issues), and for what changed since the [releases](https://github.com/marcoschicote/ha-tuya-vacuum-local-map/releases).
+
 **Goal:** a HACS integration that listens to a Tuya vacuum locally and shows a coverage map in Home Assistant, built up across runs, with room labels and the latest path.
 
 **Background:** the tuya-local maintainer [preferred this to be separate](https://github.com/make-all/tuya-local/issues/288) from their integration. The message formats are in [PROTOCOL.md](PROTOCOL.md).

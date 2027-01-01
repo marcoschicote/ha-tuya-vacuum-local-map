@@ -1,6 +1,6 @@
 # Ideas
 
-Things that came up and are **not planned**. Nothing here is a commitment, and none of it is in scope for [PLAN.md](PLAN.md). It is written down so it isn't lost.
+Things that came up and are **not planned**. Nothing here is a commitment. It is written down so it isn't lost.
 
 ## Out of scope on purpose
 

@@ -80,8 +80,8 @@ results table.
   room names and coordinates. Read it before sharing it anyway.
 - For a message the integration doesn't recognise: use `tools/capture.py`, with the
   device details in environment variables. Raw captures stay in `captures/` (git-ignored).
-  Before one becomes a fixture, anonymise it (PLAN, phase 0), and update the confidence
-  labels in `docs/PROTOCOL.md` that it confirms or disproves (AGENTS.md, rule 6).
+  Before one becomes a fixture, anonymise it (AGENTS.md, rule 1), and update the
+  confidence labels in `docs/PROTOCOL.md` that it confirms or disproves (rule 6).
 
 ## Results
 
