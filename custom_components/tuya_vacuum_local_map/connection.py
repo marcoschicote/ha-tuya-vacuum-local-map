@@ -1,7 +1,7 @@
-"""A read-only local connection to one Tuya device, on its own thread.
+"""Local connection to one Tuya device, on its own thread.
 
-The only things ever sent to the device are `status()` and `heartbeat()` (AGENTS.md,
-rule 2): the device is wrapped so that anything else raises, and a test checks it.
+The default wrapper permits only reads and keep-alives. An explicitly enabled
+experimental wrapper can send a validated room-cleaning command, never map writes.
 Nothing here imports Home Assistant. Callbacks run on the connection's thread, so the
 caller must hand work over to its own event loop.
 
@@ -18,6 +18,8 @@ from typing import Any
 
 import tinytuya
 from tinytuya.core import const, message_helper
+
+from .room_control import DP, RoomControl, RoomControlError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -112,6 +114,22 @@ class ReadOnlyDevice:
         raise AttributeError("this connection is read-only")
 
 
+class RoomCommandDevice(ReadOnlyDevice):
+    """The sole write is a validated room command from RoomControl."""
+
+    def send_room_payload(self, payload: str) -> Any:
+        device = self._device
+        limit = getattr(device, "set_sendRetryLimit", None)
+        if not callable(limit):
+            raise RoomControlError("Installed TinyTuya cannot disable write retries.")
+        previous = getattr(device, "sendRetryLimit", None)
+        limit(0)
+        try:
+            return device.set_value(DP, payload)
+        finally:
+            limit(previous)
+
+
 DeviceFactory = Callable[[str, str, str, float, bool], Any]
 
 
@@ -185,6 +203,7 @@ class DeviceConnection:
         backoff_max: float | None = None,
         stalled_after: float | None = None,
         clock: Callable[[], float] = time.monotonic,
+        enable_room_control: bool = False,
     ) -> None:
         self._args = (device_id, host, key, version)
         self._on_dps = on_dps
@@ -198,6 +217,7 @@ class DeviceConnection:
         self._backoff_max = backoff_max or BACKOFF_MAX
         self._stalled_after = stalled_after or STALLED_AFTER
         self._clock = clock
+        self.room_control = RoomControl(enable_room_control, clock=clock)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._device: ReadOnlyDevice | None = None
@@ -225,6 +245,7 @@ class DeviceConnection:
         Closing it from here would only make tinytuya reconnect.
         """
         self._stop.set()
+        self.room_control.reset()
         if self._thread is not None:
             self._thread.join(JOIN_TIMEOUT)
             if self._thread.is_alive():
@@ -265,6 +286,7 @@ class DeviceConnection:
                 else:
                     _LOGGER.debug("Connection failed (%s)", self.last_error)
             finally:
+                self.room_control.reset()
                 self._device = None
             if self._stop.is_set():
                 break
@@ -282,7 +304,8 @@ class DeviceConnection:
 
     def _session(self) -> None:
         """One connection, until it fails. Always ends by raising."""
-        device = ReadOnlyDevice(self._factory(*self._args, True))
+        wrapper = RoomCommandDevice if self.room_control.enabled else ReadOnlyDevice
+        device = wrapper(self._factory(*self._args, True))
         self._device = device
         try:
             _configure(device)
@@ -291,6 +314,7 @@ class DeviceConnection:
                 self._stalled = False
                 self._call(self._on_stalled, False)
             device.set_socketTimeout(self._receive_timeout)
+            self.room_control.reset(connected=True)
             self._set_connected(True)
             self._deliver(first)
             last_beat = opened = self._clock()
@@ -308,6 +332,7 @@ class DeviceConnection:
                     # short too, the device keeps closing it: back off instead.
                     if self._clock() - opened < self._backoff_start:
                         raise Unreachable()
+                    self.room_control.reset(connected=True)
                     self.reconnects += 1
                     _LOGGER.debug("Connection reopened by tinytuya")
                     device.set_socketTimeout(SOCKET_TIMEOUT)
@@ -315,9 +340,53 @@ class DeviceConnection:
                     device.set_socketTimeout(self._receive_timeout)
                     self._deliver(status)
                     last_beat = opened = self._clock()
+                if isinstance(device, RoomCommandDevice):
+                    self._process_room_command(device)
         finally:
+            self.room_control.reset()
             device.close()
         raise Unreachable()  # only reached if stop() ended the loop
+
+    def _process_room_command(self, device: RoomCommandDevice) -> None:
+        item = self.room_control.take()
+        if item is None:
+            return
+        rooms, future = item
+        try:
+            if self._stop.is_set():
+                raise RoomControlError("Integration is stopping.")
+            # A fresh status is mandatory. A reconnect invalidates the template.
+            reply = device.status()
+            if device.socket_replaced():
+                self.room_control.reset(connected=True)
+                self._deliver(reply)
+                raise RoomControlError("Connection changed; calibrate again.")
+            check_reply(reply)
+            self._deliver(reply)
+            if self._stop.is_set():
+                raise RoomControlError("Integration is stopping.")
+            if not isinstance(reply, dict):
+                raise RoomControlError("Fresh idle state unavailable.")
+            payload = self.room_control.payload(rooms, reply.get("dps"))
+            if self._stop.is_set():
+                raise RoomControlError("Integration is stopping.")
+            answer = device.send_room_payload(payload)
+            check_reply(answer)
+            if answer is None:
+                raise RoomControlError(
+                    "Delivery uncertain; check vacuum, do not retry."
+                )
+            self._deliver(answer)
+        except RoomControlError as err:
+            future.set_exception(err)
+        except Exception:
+            future.set_exception(
+                RoomControlError(
+                    "Delivery or status uncertain; check vacuum, do not retry."
+                )
+            )
+        else:
+            future.set_result(None)
 
     @staticmethod
     def _read_status(device: ReadOnlyDevice) -> Any:
@@ -331,4 +400,5 @@ class DeviceConnection:
     def _deliver(self, message: Any) -> None:
         dps = message.get("dps") if isinstance(message, dict) else None
         if isinstance(dps, dict) and dps:
+            self.room_control.observe(dps)
             self._call(self._on_dps, dps)

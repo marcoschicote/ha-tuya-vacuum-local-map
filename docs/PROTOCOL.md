@@ -228,3 +228,14 @@ These are normal, unencoded DPs, specific to that model. Useful for checking the
 ## No floor plan locally
 
 Nothing resembling a floor plan appeared in the capture, which covered a map screen view and a whole run. **[Seen]** Treat it as absent.
+
+### Experimental read/write observation
+
+On one vacuum using the JSON protocol and the Tuya Local kogan_lx8_vacuum profile, a
+local DP127 room command built from an observed app command was accepted. The vacuum
+echoed the requested room ID and started the requested room clean; the owner confirmed
+arrival. The other room IDs and multi-room commands have not been independently tested.
+This only establishes the format for that device/firmware, not for other models. The
+proposed opt-in implementation requires a matching observed command, the live map, a
+fresh idle status, and a transport with retries disabled. The original read-only path
+remains the default. No raw device data is included.

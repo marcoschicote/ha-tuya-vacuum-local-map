@@ -27,6 +27,7 @@ from .const import (
     CONF_HIDDEN_ROOMS,
     CONF_HOST,
     CONF_LOCAL_KEY,
+    CONF_ROOM_CONTROL,
     CONF_ROOM_NAMES,
     CONF_UNITS_PER_METRE,
     CONF_VERSION,
@@ -140,6 +141,7 @@ class TuyaVacuumOptionsFlow(OptionsFlow):
             return self.async_create_entry(
                 data={
                     CONF_ROOM_NAMES: names,
+                    CONF_ROOM_CONTROL: user_input.get(CONF_ROOM_CONTROL, False),
                     CONF_HIDDEN_ROOMS: sorted(
                         int(room) for room in user_input.get(CONF_HIDDEN_ROOMS, [])
                     ),
@@ -165,6 +167,10 @@ class TuyaVacuumOptionsFlow(OptionsFlow):
         ]
         schema = vol.Schema(
             {
+                vol.Optional(
+                    CONF_ROOM_CONTROL,
+                    default=options.get(CONF_ROOM_CONTROL, False),
+                ): bool,
                 vol.Optional(CONF_ROOM_NAMES, default="\n".join(lines)): TextSelector(
                     TextSelectorConfig(multiline=True)
                 ),

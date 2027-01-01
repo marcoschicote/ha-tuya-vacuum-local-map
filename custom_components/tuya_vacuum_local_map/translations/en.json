@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to your vacuum",
-        "description": "Enter the vacuum's address on your network and its Tuya device ID and local key. The local key is a 16-character secret that only the Tuya cloud holds: you can get it with the tinytuya wizard or the Tuya developer platform. This integration only listens: it never sends commands. If another integration already uses the vacuum, the vacuum must allow a second connection.",
+        "description": "Enter the vacuum's address on your network and its Tuya device ID and local key. The local key is a 16-character secret that only the Tuya cloud holds: you can get it with the tinytuya wizard or the Tuya developer platform. This integration is read-only by default; experimental room cleaning is optional. If another integration already uses the vacuum, the vacuum must allow a second connection.",
         "data": {
           "host": "IP address or host name",
           "device_id": "Device ID",
@@ -35,13 +35,15 @@
           "room_names": "Room names",
           "hidden_rooms": "Hidden rooms",
           "brush": "Brush width",
-          "units_per_metre": "Units per metre"
+          "units_per_metre": "Units per metre",
+          "enable_room_control": "Experimental room cleaning (opt-in)"
         },
         "data_description": {
           "room_names": "One room per line as `id: name`. Use it for rooms the vacuum never named, such as one learned from a clean command when the app's map screen was never opened. A name here replaces the vacuum's own.",
           "hidden_rooms": "Rooms the vacuum detected but never goes to, such as a balcony. They are left out of the map.",
           "brush": "Width of the cleaned strip in the vacuum's own units. 300 is 30 cm if the units are millimetres.",
-          "units_per_metre": "How many of the vacuum's units make one metre. 1000 if they are millimetres."
+          "units_per_metre": "How many of the vacuum's units make one metre. 1000 if they are millimetres.",
+          "enable_room_control": "Allows a single validated local room command after observing a matching app room clean. Leave disabled unless testing a compatible vacuum."
         }
       }
     }

@@ -1,0 +1,21 @@
+clean_rooms:
+  name: Clean selected rooms
+  description: Experimental local DP127 room cleaning. Requires opt-in and a matching app room-clean capture on the current connection. Delivery is not proof of cleaning.
+  fields:
+    room_ids:
+      name: Room IDs
+      description: One or more visible room IDs reported by the map sensor.
+      example: [1, 2]
+      selector:
+        object:
+    room_names:
+      name: Room names
+      description: Alternatively enter exact visible room names. Do not combine with room IDs.
+      example: ["Kitchen"]
+      selector:
+        object:
+    entry_id:
+      name: Config entry ID
+      description: Required if multiple connected vacuums have opted in.
+      selector:
+        text:

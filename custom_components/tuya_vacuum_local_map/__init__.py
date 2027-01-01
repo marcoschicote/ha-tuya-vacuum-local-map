@@ -34,6 +34,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: TuyaVacuumConfigEntry) -
     entry.async_on_unload(entry.add_update_listener(_reload_on_options_change))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     coordinator.start()
+    from .room_service import register_room_service
+
+    register_room_service(hass)
     return True
 
 
