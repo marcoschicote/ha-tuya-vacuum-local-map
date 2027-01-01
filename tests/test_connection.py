@@ -157,6 +157,57 @@ def test_exceptions_in_receive_mean_a_reconnect(conns, error):
     assert wait_for(lambda: rec.states == [True, False, True])
 
 
+class ReopeningDevice(FakeDevice):
+    """Like tinytuya from 1.22.1: reopens a dropped connection without saying so."""
+
+    def __init__(self, replies, reopens=1):
+        super().__init__()
+        self.socket = object()
+        self.replies = list(replies)
+        self.reopens = reopens
+
+    def status(self, nowait=False):
+        self.calls.append("status")
+        return self._reply(self.replies.pop(0))
+
+    def receive(self):
+        if self.reopens:
+            self.reopens -= 1
+            self.socket = object()
+        return super().receive()
+
+
+def test_a_connection_tinytuya_reopened_is_counted_and_the_status_read_again(conns):
+    device = ReopeningDevice([{"dps": {"1": "old"}}, {"dps": {"1": "new"}}])
+    factory = Factory(device)
+    rec, conn = conns(factory, backoff_start=1e-9)
+    conn.start()
+    assert wait_for(lambda: device.calls.count("receive") > 10)
+    assert rec.dps == [{"1": "old"}, {"1": "new"}]
+    assert conn.reconnects == 1 and len(factory.made) == 1
+    assert rec.states == [True]  # it never showed as disconnected
+
+
+def test_a_failed_status_after_a_reopen_is_a_lost_connection(conns):
+    factory = Factory(ReopeningDevice([{"dps": {"1": 1}}, {"Err": "905"}]))
+    rec, conn = conns(factory, backoff_start=1e-9)
+    conn.start()
+    assert wait_for(lambda: rec.states == [True, False, True])
+    assert len(factory.made) == 2 and factory.made[0].closed.is_set()
+
+
+def test_a_device_that_keeps_closing_the_connection_gets_the_backoff(
+    conns, monkeypatch
+):
+    waits = []
+    device = ReopeningDevice([{"dps": {"1": 1}}])
+    rec, conn = conns(Factory(device), backoff_start=5)
+    monkeypatch.setattr(conn._stop, "wait", lambda t: waits.append(t))
+    conn.start()
+    assert wait_for(lambda: rec.states == [True, False, True])
+    assert waits == [5] and device.calls.count("status") == 1
+
+
 def test_an_error_reply_to_the_first_status_never_counts_as_connected(conns):
     factory = Factory(*[FakeDevice(status={"Err": "914"}) for _ in range(50)])
     rec, conn = conns(factory)

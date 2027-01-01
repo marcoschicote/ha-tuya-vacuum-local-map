@@ -15,6 +15,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from tinytuya.core.command_types import DP_QUERY
 
 from custom_components.tuya_vacuum_local_map import connection
 from custom_components.tuya_vacuum_local_map import coordinator as coordinator_module
@@ -263,10 +264,15 @@ async def test_it_reconnects_after_a_drop_and_keeps_going(hass, vacuum):
     await stream(hass, vacuum, messages[:half])
     await eventually(lambda: coordinator.frame_counts[21011] >= half)
 
+    # tinytuya may reopen the connection itself (from 1.22.1) or leave it to us
+    asked = vacuum.commands.count(DP_QUERY)
     vacuum.drop_clients()
     await eventually(lambda: vacuum.connections >= 2, what="a second connection")
+    await eventually(
+        lambda: vacuum.commands.count(DP_QUERY) > asked, what="a new status query"
+    )
     await eventually(lambda: coordinator.connected, what="to be connected again")
-    assert coordinator.connection.reconnects >= 1
+    await eventually(lambda: coordinator.connection.reconnects >= 1, what="the count")
 
     await stream(hass, vacuum, messages[half:])
     await eventually(lambda: coordinator.tracker.point_count == len(points))

@@ -87,6 +87,21 @@ class ReadOnlyDevice:
 
     def __init__(self, device: Any) -> None:
         object.__setattr__(self, "_device", device)
+        object.__setattr__(self, "_last_socket", None)
+
+    def socket_replaced(self) -> bool:
+        """Whether tinytuya opened a new socket since the last time this was asked.
+
+        From 1.22.1, tinytuya reopens a connection the device closed inside the call
+        that noticed, and returns as if nothing happened. The socket is the only sign.
+        It is compared here, not handed out: writing to it would break rule 2.
+        """
+        current = getattr(self._device, "socket", None)
+        last = self._last_socket
+        if current is None or current is last:
+            return False
+        object.__setattr__(self, "_last_socket", current)
+        return last is not None
 
     def __getattr__(self, name: str) -> Any:
         if name not in _ALLOWED:
@@ -271,17 +286,14 @@ class DeviceConnection:
         self._device = device
         try:
             _configure(device)
-            first = device.status()
-            if first is None:
-                raise Unreachable()
-            check_reply(first)
+            first = self._read_status(device)
             if self._stalled:
                 self._stalled = False
                 self._call(self._on_stalled, False)
             device.set_socketTimeout(self._receive_timeout)
             self._set_connected(True)
             self._deliver(first)
-            last_beat = self._clock()
+            last_beat = opened = self._clock()
             while not self._stop.is_set():
                 message = device.receive()  # None after a timeout: just idle
                 if message:
@@ -290,9 +302,31 @@ class DeviceConnection:
                 if self._clock() - last_beat > self._heartbeat:
                     check_reply(device.heartbeat(nowait=True))
                     last_beat = self._clock()
+                if device.socket_replaced():
+                    # tinytuya reconnected by itself. Ask for the status again, since
+                    # anything sent in between was lost. If the last connection was
+                    # short too, the device keeps closing it: back off instead.
+                    if self._clock() - opened < self._backoff_start:
+                        raise Unreachable()
+                    self.reconnects += 1
+                    _LOGGER.debug("Connection reopened by tinytuya")
+                    device.set_socketTimeout(SOCKET_TIMEOUT)
+                    status = self._read_status(device)
+                    device.set_socketTimeout(self._receive_timeout)
+                    self._deliver(status)
+                    last_beat = opened = self._clock()
         finally:
             device.close()
         raise Unreachable()  # only reached if stop() ended the loop
+
+    @staticmethod
+    def _read_status(device: ReadOnlyDevice) -> Any:
+        reply = device.status()
+        if reply is None:
+            raise Unreachable()
+        check_reply(reply)
+        device.socket_replaced()  # the reply came over the current socket: start here
+        return reply
 
     def _deliver(self, message: Any) -> None:
         dps = message.get("dps") if isinstance(message, dict) else None
