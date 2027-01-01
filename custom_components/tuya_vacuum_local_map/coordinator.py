@@ -35,6 +35,7 @@ from .const import (
     CONF_HIDDEN_ROOMS,
     CONF_HOST,
     CONF_LOCAL_KEY,
+    CONF_ROOM_CONTROL,
     CONF_ROOM_NAMES,
     CONF_UNITS_PER_METRE,
     CONF_VERSION,
@@ -158,6 +159,7 @@ class Coordinator:
             on_dps=self._from_thread(self._handle_dps),
             on_connected=self._from_thread(self._handle_connected),
             on_stalled=self._from_thread(self._handle_stalled),
+            enable_room_control=options.get(CONF_ROOM_CONTROL, False),
         )
 
     # --- what the entities show ---

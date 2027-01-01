@@ -15,7 +15,7 @@ A Home Assistant integration that draws where a Tuya robot vacuum has cleaned, u
 - Listens to the vacuum on your network and reads the cleaning path and room list it already sends.
 - Builds a coverage map that adds up across runs: darker where a spot was cleaned more often, with the latest path and the vacuum's position while it runs.
 - Learns room outlines from runs you start for a single room in the app, and labels them.
-- **Read-only.** It only asks for the status and sends keep-alive messages. It never sends a command, so it can't start the vacuum or wipe its map.
+- **Read-only by default.** It asks for status and sends keep-alive messages. The experimental room-cleaning option is disabled by default; it never exposes a general command or map-reset write.
 
 ## Install
 
@@ -40,6 +40,30 @@ The form also asks for the **protocol version**. 3.3 is right for most vacuums. 
 The key is stored in Home Assistant like any integration's credentials. It is never logged, and diagnostics leave it out.
 
 **Options** (the integration's *Configure* button): name rooms the vacuum never named, one `id: name` per line (see [Limits](#limits)); hide rooms the vacuum detected but never goes to, such as a balcony; set the brush width (default 300) and how many of the vacuum's units make a metre (default 1000, so millimetres). Changing them reloads the integration.
+
+## Experimental room cleaning (opt-in)
+
+If your vacuum uses the JSON DP127 format described in the protocol, the optional room
+control can start a room clean locally. Enable **Experimental room cleaning** in Configure.
+Open the map in the manufacturer app, start one room clean, and let the vacuum return to
+the dock. This lets the integration observe the room list and a matching command on that
+connection. The action will refuse to send if the live map, observed command, idle status
+or room selection cannot be verified.
+
+Example (use a room name or ID actually listed by the Rooms sensor):
+
+```yaml
+action: tuya_vacuum_local_map.clean_rooms
+data:
+  room_ids: [2]
+```
+
+Alternatively use `room_names: ["Example room"]`. Write retries are disabled for the
+command. The template expires after one hour or a connection/map change and is never
+stored on disk. A successful action does not by itself prove arrival at the selected room;
+check the vacuum before requesting another run. This has been tested on one JSON-protocol
+vacuum using the Tuya Local kogan_lx8_vacuum profile; more models and multi-room
+cleaning still need real-device testing. No change to existing read-only installations.
 
 ## Entities
 
