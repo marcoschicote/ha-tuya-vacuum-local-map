@@ -1,12 +1,14 @@
 # Working in this repo
 
-Start with [docs/PLAN.md](docs/PLAN.md), then [docs/PROTOCOL.md](docs/PROTOCOL.md). Work through the plan's phases in order.
+Start with [docs/PROTOCOL.md](docs/PROTOCOL.md): what the vacuum sends, and how sure we are of it. [docs/PLAN.md](docs/PLAN.md) is the plan the integration was built from. It's history: don't follow it as instructions, and don't update it.
+
+**Where to document a change:** the reasons go in code comments and the pull request, what users will notice goes in the release notes, and open work goes in GitHub issues.
 
 **Work as if this repo were public.** It is public, with its full history, so assume everything pushed here gets read and copied, and that deleting it later doesn't undo that. Git history, issues, PRs, CI logs and screenshots all count. Only the owner decides whether the repo is public or private.
 
 ## Rules
 
-1. **Nothing private goes in the repo.** That means device IDs, local keys, IP addresses, Tuya user IDs, `mapId` values, real room names and real coordinates from someone's home. It applies to code, fixtures, docs, commit messages, issues, PRs, test output and images. Anonymise captures before they become fixtures (PLAN, phase 0). Raw captures stay in `captures/`, which is git-ignored. If something private gets pushed, stop and tell the owner: a key may need rotating and history rewriting, and that's their decision.
+1. **Nothing private goes in the repo.** That means device IDs, local keys, IP addresses, Tuya user IDs, `mapId` values, real room names and real coordinates from someone's home. It applies to code, fixtures, docs, commit messages, issues, PRs, test output and images. Anonymise captures before they become fixtures: keep the structure and make up every value. Raw captures stay in `captures/`, which is git-ignored. If something private gets pushed, stop and tell the owner: a key may need rotating and history rewriting, and that's their decision.
 2. **Read-only towards the vacuum.** The integration may ask for status and send heartbeats. It must never set a data point or send a command. Sending anything else needs the owner's explicit approval first, every time, including in a one-off test: a command can start the vacuum, and DP 129 wipes the map.
 3. **`core/` has no Home Assistant imports.** A test enforces this. Everything that decodes, assembles or draws lives there and gets tested without Home Assistant. The HA glue on top stays thin.
 4. **Never log the local key.** Redact it, the device ID and the host in diagnostics.
@@ -42,4 +44,4 @@ Things that nearly went wrong, kept here because they will again. None of them i
 - **Shifting or scaling a real map still shows the home's layout.** Generate made-up coordinates for fixtures and samples.
 - **Look at the real thing before writing about it.** Several message shapes here came from notes, and the raw captures were gone. Keep anonymised fixtures, so the formats stay checkable.
 
-Home Assistant tests (phase 3 onwards, in `tests/ha/`) need `pytest-homeassistant-custom-component` and `tinytuya`, which the `test` extra installs. Without Home Assistant, `pytest` skips `tests/ha/` and the core tests still run.
+Home Assistant tests (in `tests/ha/`) need `pytest-homeassistant-custom-component` and `tinytuya`, which the `test` extra installs. Without Home Assistant, `pytest` skips `tests/ha/` and the core tests still run.

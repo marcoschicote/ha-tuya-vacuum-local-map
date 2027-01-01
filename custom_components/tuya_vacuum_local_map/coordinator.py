@@ -360,7 +360,11 @@ class Coordinator:
 
     @callback
     def _save_later(self) -> None:
-        """Save in 30 s, unless a save is already waiting."""
+        """Save in 30 s, unless a save is already waiting.
+
+        Not `Store.async_delay_save`: it builds the data on the event loop, and
+        compressing a whole-home grid there would block it.
+        """
         if self._save_timer is None and not self._stopped:
             self._save_timer = async_call_later(self.hass, SAVE_DELAY, self._save_due)
 
